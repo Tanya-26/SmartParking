@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Parking System</title>
+
+<style>
+  /* ---------- Animated Background ---------- */
+  body {
+    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    color: #2d3436;
+    overflow-x: hidden;
+    text-align: center;
+  }
+
+  .background {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 30% 30%, #636e72 5%, #2d3436 90%);
+    z-index: -2;
+    overflow: hidden;
+  }
+
+  /* Road lanes */
+  .lane {
+    position: absolute;
+    width: 80%;
+    height: 5px;
+    background: repeating-linear-gradient(
+      to right,
+      white,
+      white 50px,
+      transparent 50px,
+      transparent 100px
+    );
+    opacity: 0.4;
+    left: 10%;
+    animation: moveLane 5s linear infinite;
+  }
+
+  @keyframes moveLane {
+    from { transform: translateX(0); }
+    to { transform: translateX(-100px); }
+  }
+
+  .lane:nth-child(1) { top: 20%; }
+  .lane:nth-child(2) { top: 50%; }
+  .lane:nth-child(3) { top: 80%; }
+
+  /* Moving cars in background */
+  .moving-car {
+    position: absolute;
+    font-size: 2.2em;
+    opacity: 0.7;
+    animation: driveCar 12s linear infinite;
+  }
+
+  .moving-car:nth-child(4) { top: 15%; animation-delay: 0s; }
+  .moving-car:nth-child(5) { top: 45%; animation-delay: 3s; }
+  .moving-car:nth-child(6) { top: 75%; animation-delay: 6s; }
+
+  @keyframes driveCar {
+    from { left: -10%; transform: rotateY(0); }
+    to { left: 110%; transform: rotateY(0); }
+  }
+
+  /* ---------- Foreground Content ---------- */
+  h1 {
+    margin-top: 25px;
+    color: #f1f2f6;
+    text-shadow: 0 0 15px rgba(255,255,255,0.3);
+    font-size: 2.3em;
+  }
+
+  #counter {
+    font-size: 1.1em;
+    background: rgba(255,255,255,0.8);
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 25px;
+    margin-top: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+
+  #fullMessage {
+    color: #ff7675;
+    font-weight: bold;
+    margin-top: 10px;
+    display: none;
+  }
+
+  .btn-container {
+    margin-top: 15px;
+  }
+
+  /* ---------- Parking Slots ---------- */
+  .parking-lot {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 25px;
+    justify-content: center;
+    margin: 40px auto;
+    width: 90%;
+    max-width: 700px;
+  }
+
+  .slot {
+    width: 100%;
+    aspect-ratio: 1;
+    background: rgba(255,255,255,0.15);
+    border: 3px solid rgba(255,255,255,0.4);
+    border-radius: 15px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s ease;
+    backdrop-filter: blur(4px);
+  }
+
+  .slot:hover {
+    transform: scale(1.05);
+    background: rgba(255,255,255,0.3);
+  }
+
+  .slot.booked {
+    background: linear-gradient(145deg, #ff7675, #d63031);
+    color: white;
+    border-color: #ff3b3b;
+    box-shadow: 0 0 20px rgba(255, 99, 71, 0.7);
+  }
+
+  .car {
+    position: absolute;
+    top: 110%;
+    left: 30%;
+    font-size: 2.5em;
+    animation: parkCar 0.8s forwards ease-in-out;
+  }
+
+  @keyframes parkCar {
+    0% { top: 110%; opacity: 0; transform: rotate(-10deg) scale(0.8); }
+    100% { top: 25%; opacity: 1; transform: rotate(0deg) scale(1); }
+  }
+
+  .details {
+    position: absolute;
+    bottom: 5%;
+    width: 100%;
+    font-size: 0.9em;
+    color: #fff;
+    text-shadow: 0 0 5px rgba(0,0,0,0.5);
+  }
+
+  /* ---------- Booking Form ---------- */
+  #bookingForm {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,255,255,0.9);
+    padding: 25px;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    z-index: 100;
+    width: 90%;
+    max-width: 350px;
+  }
+
+  #overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 50;
+  }
+
+  input, select {
+    margin: 10px 0;
+    padding: 8px;
+    width: 90%;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    font-size: 0.9em;
+  }
+
+  button {
+    background: linear-gradient(135deg, #0984e3, #74b9ff);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    margin: 5px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    background: linear-gradient(135deg, #74b9ff, #81ecec);
+    transform: translateY(-2px);
+  }
+
+  #resetBtn {
+    background: linear-gradient(135deg, #d63031, #ff7675);
+  }
+
+  #resetBtn:hover {
+    background: linear-gradient(135deg, #ff7675, #fab1a0);
+  }
+
+  #feeDisplay {
+    font-weight: bold;
+    margin-top: 10px;
+    color: #0984e3;
+  }
+</style>
+</head>
+<body>
+
+<!-- Animated Parking Lot Background -->
+<div class="background">
+  <div class="lane"></div>
+  <div class="lane"></div>
+  <div class="lane"></div>
+  <div class="moving-car">🚗</div>
+  <div class="moving-car">🚙</div>
+  <div class="moving-car">🚕</div>
+</div>
+
+<h1>Smart Parking System</h1>
+<h3 style="color:white;">Login to Access Booking</h3>
+
+<input type="email" id="loginEmail" placeholder="Enter Email" 
+style="padding:10px;border-radius:8px;border:none;width:250px;">
+<button onclick="sendOTP()" 
+style="padding:10px;border-radius:8px;background:#0984e3;color:white;">Send OTP</button>
+
+<br><br>
+
+<input type="text" id="loginOTP" placeholder="Enter OTP" 
+style="padding:10px;border-radius:8px;border:none;width:250px;">
+<button onclick="verifyOTP()" 
+style="padding:10px;border-radius:8px;background:#00b894;color:white;">Verify OTP</button>
+
+<p id="loginMessage" style="color:white;font-weight:bold;"></p>
+
+<div id="counter">Available Slots: <span id="availableCount"></span> / 8</div>
+<p id="fullMessage">❌ Parking Full! Please wait for a slot to free up.</p>
+
+<div class="btn-container">
+  <button id="resetBtn" onclick="resetSlots()">🔄 Reset All Slots</button>
+</div>
+
+<div class="parking-lot" id="parkingLot"></div>
+
+<div id="overlay"></div>
+
+<div id="bookingForm">
+  <h2>Book Parking Slot</h2>
+  <input type="text" id="username" placeholder="Enter your name" required>
+  <select id="vehicleType">
+    <option value="car">Car</option>
+    <option value="bike">Bike</option>
+  </select>
+  <input type="number" id="hours" placeholder="Enter hours" min="1" required>
+  <p id="feeDisplay"></p>
+  <button onclick="calculateFee()">Calculate Fee</button>
+  <button id="bookBtn" onclick="bookSlot()">Confirm Booking</button>
+  <button onclick="closeForm()">Cancel</button>
+</div>
+
+<script>
+  const parkingLot = document.getElementById('parkingLot');
+  const form = document.getElementById('bookingForm');
+  const overlay = document.getElementById('overlay');
+  const usernameInput = document.getElementById('username');
+  const vehicleTypeInput = document.getElementById('vehicleType');
+  const hoursInput = document.getElementById('hours');
+  const feeDisplay = document.getElementById('feeDisplay');
+  const availableCountDisplay = document.getElementById('availableCount');
+  const fullMessage = document.getElementById('fullMessage');
+  let selectedSlot = null;
+  let calculatedFee = 0;
+  const totalSlots = 8;
+
+  for (let i = 1; i <= totalSlots; i++) {
+    const slot = document.createElement('div');
+    slot.classList.add('slot');
+    slot.textContent = `Slot ${i}`;
+    slot.addEventListener('click', () => openForm(slot));
+    parkingLot.appendChild(slot);
+  }
+
+  updateCounter();
+
+  function updateCounter() {
+    const booked = document.querySelectorAll('.booked').length;
+    const available = totalSlots - booked;
+    availableCountDisplay.textContent = available;
+    fullMessage.style.display = available === 0 ? 'block' : 'none';
+  }
+
+  function openForm(slot) {
+    if (slot.classList.contains('booked')) {
+      alert('This slot is already booked!');
+      return;
+    }
+    selectedSlot = slot;
+    form.style.display = 'block';
+    overlay.style.display = 'block';
+    usernameInput.focus();
+  }
+
+  function closeForm() {
+    form.style.display = 'none';
+    overlay.style.display = 'none';
+    usernameInput.value = '';
+    hoursInput.value = '';
+    feeDisplay.textContent = '';
+  }
+
+  function calculateFee() {
+    const vehicle = vehicleTypeInput.value;
+    const hours = parseInt(hoursInput.value);
+    if (!hours || hours <= 0) {
+      alert('Enter valid hours!');
+      return;
+    }
+    calculatedFee = vehicle === 'car' ? hours * 20 : hours * 10;
+    feeDisplay.textContent = `Estimated Fee: ₹${calculatedFee}`;
+  }
+
+  function bookSlot() {
+    const username = usernameInput.value.trim();
+    const vehicle = vehicleTypeInput.value;
+    const hours = parseInt(hoursInput.value);
+    if (!username || !hours) {
+      alert('Please fill all details!');
+      return;
+    }
+
+    selectedSlot.classList.add('booked');
+    selectedSlot.innerHTML = `
+      <div class="car">${vehicle === 'car' ? '🚗' : '🏍️'}</div>
+      <div class="details">${username}<br>₹${calculatedFee}</div>`;
+    closeForm();
+    updateCounter();
+  }
+
+  function resetSlots() {
+    if (confirm("Are you sure you want to reset all slots?")) {
+      document.querySelectorAll('.slot').forEach((slot, i) => {
+        slot.classList.remove('booked');
+        slot.innerHTML = `Slot ${i + 1}`;
+      });
+      updateCounter();
+      alert("All slots have been reset successfully!");
+    }
+  }
+ let userVerified = false;
+
+// SEND OTP
+async function sendOTP() {
+  const email = document.getElementById("loginEmail").value;
+
+  if (!email) {
+    alert("Enter email first!");
+    return;
+  }
+
+  const res = await fetch("http://localhost:3000/send-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email })
+  });
+
+  const data = await res.json();
+  document.getElementById("loginMessage").textContent = "OTP sent to email!";
+}
+
+// VERIFY OTP
+function verifyOTP() {
+  const email = document.getElementById("loginEmail").value;
+  const otp = document.getElementById("loginOTP").value;
+
+  fetch("http://localhost:3000/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp })
+  })
+  .then(res => res.json())
+  .then(data => {
+      if (data.success) {
+          document.getElementById("loginMessage").textContent = "OTP Verified!";
+          userVerified = true;  // allow booking
+          
+          // Trigger ESP32 gate opening
+          fetch("http://192.168.1.50/open"); 
+      } 
+      else {
+          alert("Invalid OTP!");
+      }
+  });
+}
+    
+  
+
+// BLOCK BOOKING UNTIL LOGGED IN
+function openForm(slot) {
+  if (!userVerified) {
+    alert("Please login using OTP before booking a slot.");
+    return;
+  }
+  if (slot.classList.contains('booked')) {
+    alert('This slot is already booked!');
+    return;
+  }
+  selectedSlot = slot;
+  form.style.display = 'block';
+  overlay.style.display = 'block';
+  usernameInput.focus();
+} 
+/* ---------------------- GOOGLE ASSISTANT VOICE TRIGGER ---------------------- */
+/* This will get called when IFTTT sends a webhook request to your HTML page */
+
+async function openGateVoice() {
+  try {
+    await fetch("http://192.168.1.50/open");  // ESP32 gate opening
+    alert("Voice Command Activated: Gate Opening...");
+  } catch (err) {
+    console.log("Error:", err);
+  }
+}
+
+/* 
+  IFTTT will call your webhook URL like:
+  https://yourdomain.com/?voice=opengate
+
+  So we detect that:
+*/
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get("voice") === "opengate") {
+  openGateVoice();
+}
+
+</script>
+
+</body>
+</html> 
